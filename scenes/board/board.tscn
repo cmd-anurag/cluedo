@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=4 uid="uid://d28jw10tkoas5"]
+[gd_scene load_steps=23 format=4 uid="uid://d28jw10tkoas5"]
 
 [ext_resource type="Script" uid="uid://bo5ney7ic4662" path="res://scenes/board/camera_2d.gd" id="1_c6wwm"]
 [ext_resource type="Texture2D" uid="uid://m3rgu44qsug4" path="res://data/board/highlighted_cell.png" id="2_k8r4w"]
@@ -10,6 +10,10 @@
 [ext_resource type="Texture2D" uid="uid://bt4e1hlca746x" path="res://data/board/WallCorner.png" id="8_xu7li"]
 [ext_resource type="Script" uid="uid://b4wxg0cygchqm" path="res://scenes/board/main_board.gd" id="9_bo4hw"]
 [ext_resource type="PackedScene" uid="uid://dulb1lttgabf2" path="res://scenes/player/player_blue.tscn" id="10_ctilb"]
+[ext_resource type="Script" path="res://scenes/game/game_controller.gd" id="11_game"]
+[ext_resource type="Script" path="res://scenes/ui/game_hud.gd" id="12_hud"]
+[ext_resource type="Script" path="res://scenes/board/board_labels.gd" id="13_labels"]
+[ext_resource type="Script" path="res://scenes/audio/sfx_manager.gd" id="14_sfx"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_vf5bc"]
 texture = ExtResource("2_k8r4w")
@@ -79,4 +83,19 @@ tile_map_data = PackedByteArray("AAAAAAYAAgAAAAAAAAAAAAkACAAAAAAAAAABAAkABwAAAAA
 tile_set = SubResource("TileSet_8l818")
 script = ExtResource("9_bo4hw")
 
+[node name="highlights" type="TileMapLayer" parent="."]
+tile_set = SubResource("TileSet_8l818")
+
+[node name="BoardLabels" type="Node2D" parent="."]
+script = ExtResource("13_labels")
+
 [node name="player_blue" parent="." instance=ExtResource("10_ctilb")]
+
+[node name="GameController" type="Node" parent="."]
+script = ExtResource("11_game")
+
+[node name="SFXManager" type="Node" parent="."]
+script = ExtResource("14_sfx")
+
+[node name="GameHUD" type="CanvasLayer" parent="."]
+script = ExtResource("12_hud")
