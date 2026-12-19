@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://buvu3wnib84qd"
-path="res://.godot/imported/Room.png-c77ec59b2dc4d35fe98ce7ecb1924fea.ctex"
+uid="uid://dfc41rhny7tmn"
+path="res://.godot/imported/player_blue_sprite.png-72b755540b02bc1b4cf87bb2561ad5fc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://data/board/Room.png"
-dest_files=["res://.godot/imported/Room.png-c77ec59b2dc4d35fe98ce7ecb1924fea.ctex"]
+source_file="res://data/player/player_blue_sprite.png"
+dest_files=["res://.godot/imported/player_blue_sprite.png-72b755540b02bc1b4cf87bb2561ad5fc.ctex"]
 
 [params]
 

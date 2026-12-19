@@ -2,7 +2,7 @@ extends Node2D
 
 const TILE_SIZE: float = 32.0
 
-# Label rects are derived from the painted Room.png regions in board.tscn.
+# Label rects are derived from the painted room.png regions in board.tscn.
 const ROOM_LABELS: Array[Dictionary] = [
 	{"name": "KITCHEN", "pos": Vector2(0.5, 0.9), "size": Vector2(5.0, 4.6), "sub": "↔ Study"},
 	{"name": "BALLROOM", "pos": Vector2(8.5, 2.2), "size": Vector2(8.0, 4.5), "sub": ""},

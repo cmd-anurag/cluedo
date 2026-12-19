@@ -23,13 +23,13 @@ Prefer headless verification scripts (extending `SceneTree`) to validate scene l
 ## Directory Layout
 ```
 data/
-  board/           cell.png, Door.png, highlighted_cell.png, outside.png, Room.png, Wall.png, WallCorner.png
+  board/           cell.png, door.png, highlighted_cell.png, outside.png, room.png, wall.png, wall_corner.png
   cards/
     character/     green.png, mustard.png, peacock.png, plum.png, scarlet.png, white.png
     location/      ballroom.png, billiard_room.png, conservatory.png, dining_room.png, hall.png, kitchen.png, library.png, lounge.png, study.png
     weapon/        candlestick.png, knife.png, lead_pipe.png, revolver.png, rope.png, wrench.png
   menu/            main_menu_bg.webp
-  player/          player.png
+  player/          player_blue_sprite.png, player_red_sprite.png
 global/
   global_vars.gd   Empty stub (`extends Node`), not yet autoloaded
 scenes/
@@ -51,7 +51,7 @@ scenes/
     main_menu.gd   Start -> `board.tscn`, Exit -> `get_tree().quit()`
   player/
     player.gd      Token state (`player_id`, `display_name`, `start_cell`, `current_cell`, `current_room`, `is_eliminated`, `is_ai`, `was_pulled_into_room`, `has_suggested_this_turn`, `hand`), `set_cell()`, `reset_turn_flags()`, initial badge (`S`/`M`/`W`/`G`/`Pe`/`Pl`), active-turn ring & eliminated dimming
-    player_blue.tscn  Single `Sprite2D` (`player.png` + `player.gd`)
+    player_blue.tscn  Single `Sprite2D` (`player_blue_sprite.png` + `player.gd`)
   ui/
     game_hud.gd    `CanvasLayer` gameplay HUD built in code: top/bottom bars (`Cards`, `Notepad`, `SFX`, `Reset View` + turn actions), pass-and-play turn curtain (+ pre-game 2–6 player stepper), hand viewer, per-player detective notepad, suggestion/accusation dialogs, disprove & private reveal curtains, game-over case-file panel
 styles/
@@ -77,10 +77,10 @@ styles/
   - `0`: `highlighted_cell.png` — no flags
   - `1`: `cell.png` — `is_walkable = true` (192 tiles)
   - `2`: `outside.png` — no flags (61 tiles)
-  - `6`: `Room.png` — `is_room = true` (182 tiles)
-  - `7`: `Wall.png` — `is_room = true` (130 tiles)
-  - `8`: `WallCorner.png` — `is_room = true` (43 tiles)
-  - `10`: `Door.png` — `is_walkable = true`, `is_door = true` (17 tiles)
+  - `6`: `room.png` — `is_room = true` (182 tiles)
+  - `7`: `wall.png` — `is_room = true` (130 tiles)
+  - `8`: `wall_corner.png` — `is_room = true` (43 tiles)
+  - `10`: `door.png` — `is_walkable = true`, `is_door = true` (17 tiles)
 - **Door coordinates (17 total, mapped in `board_data.gd`)**:
   - `kitchen`: `(4,6)` — secret passage ↔ `study`
   - `ballroom`: `(8,5)`, `(9,7)`, `(15,7)`, `(16,5)`
