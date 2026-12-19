@@ -18,3 +18,6 @@ mono_crash.*.json
 
 # vscode
 .vscode/
+
+# Exported builds
+build/

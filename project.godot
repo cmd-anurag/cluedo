@@ -15,6 +15,10 @@ run/main_scene="uid://c8xom0r251w4f"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="uid://lwfi6n67r40v"
 
+[autoload]
+
+NetworkManager="*res://global/network_manager.gd"
+
 [display]
 
 window/size/viewport_width=800

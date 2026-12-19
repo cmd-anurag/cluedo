@@ -39,12 +39,13 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -87.0
-offset_top = -237.0
-offset_right = 87.0
-offset_bottom = -124.0
+offset_left = -95.0
+offset_top = -270.0
+offset_right = 95.0
+offset_bottom = -96.0
 grow_horizontal = 2
 grow_vertical = 0
+theme_override_constants/separation = 12
 metadata/_edit_group_ = true
 
 [node name="Start" type="Button" parent="VBoxContainer"]
@@ -60,7 +61,22 @@ theme_override_styles/normal = ExtResource("1_fu7sn")
 theme_override_styles/pressed = ExtResource("2_jix8l")
 theme_override_styles/hover = ExtResource("3_glbon")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_nlkkf")
-text = "Start Game"
+text = "Pass & Play"
+
+[node name="Multiplayer" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_focus_color = Color(0, 0, 0, 1)
+theme_override_colors/font_pressed_color = Color(0, 0, 0, 1)
+theme_override_colors/font_hover_color = Color(0, 0, 0, 1)
+theme_override_colors/font_hover_pressed_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = ExtResource("1_fu7sn")
+theme_override_styles/pressed = ExtResource("2_jix8l")
+theme_override_styles/hover = ExtResource("3_glbon")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_nlkkf")
+text = "Multiplayer"
 
 [node name="Exit" type="Button" parent="VBoxContainer"]
 layout_mode = 2
@@ -100,4 +116,5 @@ theme_override_font_sizes/font_size = 96
 text = "Cluedo"
 
 [connection signal="pressed" from="VBoxContainer/Start" to="." method="_on_start_pressed"]
+[connection signal="pressed" from="VBoxContainer/Multiplayer" to="." method="_on_multiplayer_pressed"]
 [connection signal="pressed" from="VBoxContainer/Exit" to="." method="_on_exit_pressed"]

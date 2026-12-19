@@ -78,7 +78,11 @@ var gameover_overlay: PanelContainer
 var gameover_title: Label
 var gameover_subtitle: Label
 var gameover_envelope_row: HBoxContainer
+var gameover_count_row: HBoxContainer
 var gameover_count_label: Label
+var gameover_replay_btn: Button
+
+var net = null
 
 # State
 var notepads: Dictionary = {} # player_id -> { card_id -> int (0..3) }
@@ -95,10 +99,16 @@ var last_status_text: String = ""
 
 func _ready() -> void:
 	layer = 10
+	net = get_node_or_null("/root/NetworkManager")
 	selected_player_count = gc.default_player_count
 	_build_ui()
 	_connect_signals()
 	_refresh_all()
+
+
+func _exit_tree() -> void:
+	if net != null and net.server_disconnected.is_connected(_on_server_disconnected):
+		net.server_disconnected.disconnect(_on_server_disconnected)
 
 
 func _connect_signals() -> void:
@@ -106,10 +116,14 @@ func _connect_signals() -> void:
 	gc.turn_started.connect(_on_turn_started)
 	gc.dice_rolled.connect(_on_dice_rolled)
 	gc.disprove_prompted.connect(_on_disprove_prompted)
+	gc.disprove_waiting.connect(_on_disprove_waiting)
 	gc.suggestion_disproved.connect(_on_suggestion_disproved)
+	gc.suggestion_disproved_public.connect(_on_suggestion_disproved_public)
 	gc.accusation_result.connect(_on_accusation_result)
 	gc.game_over.connect(_on_game_over)
 	gc.status_message.connect(_on_status_message)
+	if net != null:
+		net.server_disconnected.connect(_on_server_disconnected)
 
 
 func _make_panel_style(bg: Color = Color(0.10, 0.11, 0.15, 0.94), border: Color = Color(0.45, 0.48, 0.58, 0.9), radius: int = 10) -> StyleBoxFlat:
@@ -662,34 +676,34 @@ func _build_gameover_overlay(parent: Control) -> void:
 	gameover_envelope_row.add_theme_constant_override("separation", 16)
 	col.add_child(gameover_envelope_row)
 
-	var count_row := HBoxContainer.new()
-	count_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	count_row.add_theme_constant_override("separation", 10)
-	col.add_child(count_row)
+	gameover_count_row = HBoxContainer.new()
+	gameover_count_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	gameover_count_row.add_theme_constant_override("separation", 10)
+	col.add_child(gameover_count_row)
 
 	var minus_btn := _make_button("-", 32)
 	minus_btn.pressed.connect(func(): _change_player_count(-1))
-	count_row.add_child(minus_btn)
+	gameover_count_row.add_child(minus_btn)
 
 	gameover_count_label = Label.new()
 	gameover_count_label.text = "Players: %d" % selected_player_count
-	count_row.add_child(gameover_count_label)
+	gameover_count_row.add_child(gameover_count_label)
 
 	var plus_btn := _make_button("+", 32)
 	plus_btn.pressed.connect(func(): _change_player_count(1))
-	count_row.add_child(plus_btn)
+	gameover_count_row.add_child(plus_btn)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.add_theme_constant_override("separation", 12)
 	col.add_child(btn_row)
 
-	var replay_btn := _make_button("Play Again", 130)
-	replay_btn.pressed.connect(_on_play_again_pressed)
-	btn_row.add_child(replay_btn)
+	gameover_replay_btn = _make_button("Play Again", 130)
+	gameover_replay_btn.pressed.connect(_on_play_again_pressed)
+	btn_row.add_child(gameover_replay_btn)
 
 	var menu_btn := _make_button("Main Menu", 130)
-	menu_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/main_menu/main_menu.tscn"))
+	menu_btn.pressed.connect(_on_main_menu_pressed)
 	btn_row.add_child(menu_btn)
 
 
@@ -700,8 +714,9 @@ func _on_phase_changed(_new_phase, _active_player) -> void:
 
 
 func _on_turn_started(active_player, turn_num: int) -> void:
-	hand_panel.visible = false
-	notepad_panel.visible = false
+	if not gc.is_online():
+		hand_panel.visible = false
+		notepad_panel.visible = false
 	_set_modal_visible(suggest_dialog, false)
 	_set_modal_visible(accuse_dialog, false)
 	if active_player != null:
@@ -725,8 +740,9 @@ func _on_dice_rolled(die1: int, die2: int, total: int) -> void:
 
 
 func _on_disprove_prompted(disprover, matching_cards: Array, suggestion: Dictionary) -> void:
-	hand_panel.visible = false
-	notepad_panel.visible = false
+	if not gc.is_online():
+		hand_panel.visible = false
+		notepad_panel.visible = false
 	_set_modal_visible(suggest_dialog, false)
 	_set_modal_visible(accuse_dialog, false)
 
@@ -739,14 +755,28 @@ func _on_disprove_prompted(disprover, matching_cards: Array, suggestion: Diction
 	var weapon_name: String = suggestion["weapon_id"].replace("_", " ").capitalize()
 	var room_name: String = BoardData.get_room_display_name(suggestion["room_id"])
 
-	disprove_title.text = "Pass device to %s" % disprover.display_name
-	disprove_subtitle.text = "%s suggested %s / %s / %s.\nChoose one card to show privately." % [
-		suggester_name, char_name, weapon_name, room_name
-	]
-	disprove_ready_btn.visible = true
-	disprove_cards_row.visible = false
-	_clear_children(disprove_cards_row)
+	if gc.is_online():
+		disprove_title.text = "Disprove Suggestion"
+		disprove_subtitle.text = "%s suggested %s / %s / %s.\nChoose one card to show secretly." % [
+			suggester_name, char_name, weapon_name, room_name
+		]
+		disprove_ready_btn.visible = false
+		_populate_disprove_card_buttons()
+	else:
+		disprove_title.text = "Pass device to %s" % disprover.display_name
+		disprove_subtitle.text = "%s suggested %s / %s / %s.\nChoose one card to show privately." % [
+			suggester_name, char_name, weapon_name, room_name
+		]
+		disprove_ready_btn.visible = true
+		disprove_cards_row.visible = false
+		_clear_children(disprove_cards_row)
 	_set_modal_visible(disprove_overlay, true)
+
+
+func _on_disprove_waiting(disprover) -> void:
+	_set_modal_visible(disprove_overlay, false)
+	if disprover != null:
+		status_label.text = "Waiting for %s to disprove..." % disprover.display_name
 
 
 func _on_suggestion_disproved(disprover, card) -> void:
@@ -763,13 +793,36 @@ func _on_suggestion_disproved(disprover, card) -> void:
 		reveal_body.text = "None of the other players held a matching card."
 		reveal_card_box.visible = false
 		reveal_action_btn.text = "OK"
+		_set_modal_visible(reveal_overlay, true)
+	elif gc.is_online():
+		# Online: suggester receives this signal privately, so reveal immediately.
+		reveal_is_unlocked = true
+		reveal_title.text = "%s showed you:" % disprover.display_name
+		reveal_body.text = ""
+		reveal_card_tex.texture = card.texture
+		reveal_card_label.text = card.display_name
+		reveal_card_box.visible = true
+		reveal_action_btn.text = "OK"
+		_set_modal_visible(reveal_overlay, true)
 	else:
 		reveal_is_unlocked = false
 		reveal_title.text = "Pass back to %s" % (active.display_name if active != null else "Suggester")
 		reveal_body.text = "%s has a card to show you secretly." % disprover.display_name
 		reveal_card_box.visible = false
 		reveal_action_btn.text = "Reveal Card"
-	_set_modal_visible(reveal_overlay, true)
+		_set_modal_visible(reveal_overlay, true)
+
+
+func _on_suggestion_disproved_public(disprover) -> void:
+	_set_modal_visible(disprove_overlay, false)
+	if disprover != null:
+		status_label.text = "%s disproved the suggestion." % disprover.display_name
+
+
+func _on_server_disconnected() -> void:
+	if status_label != null:
+		status_label.text = "Disconnected from host."
+	get_tree().change_scene_to_file("res://scenes/lobby/lobby.tscn")
 
 
 func _on_accusation_result(accuser, is_correct: bool, _char_id: String, _weapon_id: String, _room_id: String) -> void:
@@ -799,7 +852,10 @@ func _on_game_over(winner, env: Dictionary) -> void:
 		if env.has(key) and env[key] != null:
 			gameover_envelope_row.add_child(_create_card_view(env[key]))
 
+	gameover_count_row.visible = not gc.is_online()
 	gameover_count_label.text = "Players: %d" % selected_player_count
+	gameover_replay_btn.disabled = gc.is_online() and not gc.is_host()
+	gameover_replay_btn.text = "Waiting for Host" if (gc.is_online() and not gc.is_host()) else "Play Again"
 	_set_modal_visible(gameover_overlay, true)
 
 
@@ -863,20 +919,20 @@ func _play_click() -> void:
 
 
 func _on_roll_pressed() -> void:
-	gc.roll_dice()
+	gc.request_roll_dice()
 
 
 func _on_passage_pressed() -> void:
-	gc.use_secret_passage()
+	gc.request_use_secret_passage()
 
 
 func _on_stay_pressed() -> void:
-	gc.stay_and_suggest()
+	gc.request_stay_and_suggest()
 
 
 func _on_suggest_open_pressed() -> void:
 	var active = gc.get_active_player()
-	if active == null or not gc.can_make_suggestion():
+	if active == null or not gc.can_make_suggestion() or not gc.is_local_players_turn():
 		return
 	suggest_room_label.text = "Room: %s" % BoardData.get_room_display_name(active.current_room)
 	_set_modal_visible(suggest_dialog, true)
@@ -886,15 +942,15 @@ func _on_suggest_submit() -> void:
 	var char_id: String = suggest_char_option.get_selected_metadata()
 	var weapon_id: String = suggest_weapon_option.get_selected_metadata()
 	_set_modal_visible(suggest_dialog, false)
-	gc.make_suggestion(char_id, weapon_id)
+	gc.request_make_suggestion(char_id, weapon_id)
 
 
 func _on_skip_pressed() -> void:
-	gc.skip_suggestion()
+	gc.request_skip_suggestion()
 
 
 func _on_accuse_open_pressed() -> void:
-	if not gc.can_make_accusation():
+	if not gc.can_make_accusation() or not gc.is_local_players_turn():
 		return
 	_set_modal_visible(accuse_dialog, true)
 
@@ -904,19 +960,27 @@ func _on_accuse_submit() -> void:
 	var weapon_id: String = accuse_weapon_option.get_selected_metadata()
 	var room_id: String = accuse_room_option.get_selected_metadata()
 	_set_modal_visible(accuse_dialog, false)
-	gc.make_accusation(char_id, weapon_id, room_id)
+	gc.request_make_accusation(char_id, weapon_id, room_id)
 
 
 func _on_end_turn_pressed() -> void:
-	gc.end_turn()
+	gc.request_end_turn()
 
 
 func _on_disprove_ready_pressed() -> void:
 	disprove_ready_btn.visible = false
+	_populate_disprove_card_buttons()
+
+
+func _populate_disprove_card_buttons() -> void:
 	_clear_children(disprove_cards_row)
 	for card in pending_disprove_matches:
+		var cid: String = str(card.id)
 		var btn := _make_card_button(card)
-		btn.pressed.connect(func(): gc.submit_disprove(card))
+		btn.pressed.connect(func():
+			_set_modal_visible(disprove_overlay, false)
+			gc.request_submit_disprove(cid)
+		)
 		disprove_cards_row.add_child(btn)
 	disprove_cards_row.visible = true
 
@@ -939,9 +1003,18 @@ func _on_reveal_action_pressed() -> void:
 func _on_play_again_pressed() -> void:
 	notepads.clear()
 	has_started_first_turn = false
-	gc.default_player_count = selected_player_count
 	_set_modal_visible(gameover_overlay, false)
-	gc.setup_game()
+	if gc.is_online():
+		gc.request_play_again()
+	else:
+		gc.default_player_count = selected_player_count
+		gc.setup_game()
+
+
+func _on_main_menu_pressed() -> void:
+	if net != null:
+		net.disconnect_network()
+	get_tree().change_scene_to_file("res://scenes/main_menu/main_menu.tscn")
 
 
 # --- View Refresh Helpers ---
@@ -950,10 +1023,14 @@ func _refresh_all() -> void:
 	if active_name_label == null:
 		return
 
+	var online: bool = gc.is_online()
+	var is_my_turn: bool = gc.is_local_players_turn()
 	var active = gc.get_active_player()
+	var local_p = gc.get_local_player()
 	if active != null:
 		active_swatch.color = gc.CHARACTER_COLORS.get(active.player_id, Color.WHITE)
-		active_name_label.text = "%s (T%d)" % [active.display_name, gc.turn_number]
+		var turn_tag: String = " (Your turn)" if (online and is_my_turn) else ""
+		active_name_label.text = "%s (T%d)%s" % [active.display_name, gc.turn_number, turn_tag]
 		if active.current_room != "":
 			location_label.text = BoardData.get_room_display_name(active.current_room)
 		else:
@@ -966,30 +1043,31 @@ func _refresh_all() -> void:
 		status_label.text = last_status_text
 
 	# Action button visibility & enablement
-	var in_privacy_modal: bool = gc.phase in [gc.Phase.TURN_START, gc.Phase.DISPROVE, gc.Phase.GAME_OVER]
-	cards_button.disabled = in_privacy_modal or active == null
-	notepad_button.disabled = in_privacy_modal or active == null
+	var in_privacy_modal: bool = (not online) and gc.phase in [gc.Phase.TURN_START, gc.Phase.DISPROVE, gc.Phase.GAME_OVER]
+	var view_player = local_p if online else active
+	cards_button.disabled = in_privacy_modal or view_player == null
+	notepad_button.disabled = in_privacy_modal or view_player == null
 
 	roll_button.visible = gc.phase == gc.Phase.ROLL_OR_PASSAGE
-	roll_button.disabled = not gc.can_roll_dice()
+	roll_button.disabled = (not gc.can_roll_dice()) or (not is_my_turn)
 
 	var passage_target: String = gc.main_board.get_secret_passage_target(active) if active != null else ""
-	passage_button.visible = gc.can_use_secret_passage()
+	passage_button.visible = is_my_turn and gc.can_use_secret_passage()
 	passage_button.text = "→ %s" % BoardData.get_room_display_name(passage_target) if passage_target != "" else "Passage"
 
-	stay_button.visible = gc.can_stay_and_suggest()
+	stay_button.visible = is_my_turn and gc.can_stay_and_suggest()
 
 	suggest_button.visible = gc.phase == gc.Phase.SUGGEST_OR_ACCUSE
-	suggest_button.disabled = not gc.can_make_suggestion()
+	suggest_button.disabled = (not gc.can_make_suggestion()) or (not is_my_turn)
 
 	skip_button.visible = gc.phase == gc.Phase.SUGGEST_OR_ACCUSE
-	skip_button.disabled = gc.phase != gc.Phase.SUGGEST_OR_ACCUSE
+	skip_button.disabled = (gc.phase != gc.Phase.SUGGEST_OR_ACCUSE) or (not is_my_turn)
 
-	accuse_button.disabled = not gc.can_make_accusation()
-	end_turn_button.disabled = not gc.can_end_turn()
+	accuse_button.disabled = (not gc.can_make_accusation()) or (not is_my_turn)
+	end_turn_button.disabled = (not gc.can_end_turn()) or (not is_my_turn)
 
-	# Turn curtain
-	var show_turn_curtain: bool = gc.phase == gc.Phase.TURN_START
+	# Turn curtain (pass-and-play only)
+	var show_turn_curtain: bool = (not online) and gc.phase == gc.Phase.TURN_START
 	turn_curtain_setup_row.visible = not has_started_first_turn
 	turn_curtain_count_label.text = "Players: %d" % selected_player_count
 	_set_modal_visible(turn_curtain, show_turn_curtain)
@@ -1005,18 +1083,18 @@ func _refresh_all() -> void:
 
 func _refresh_hand_view() -> void:
 	_clear_children(hand_grid)
-	var active = gc.get_active_player()
-	if active == null:
+	var target = gc.get_local_player()
+	if target == null:
 		return
-	for card in active.hand:
+	for card in target.hand:
 		hand_grid.add_child(_create_card_view(card))
 
 
 func _refresh_notepad_view() -> void:
-	var active = gc.get_active_player()
-	if active == null:
+	var target = gc.get_local_player()
+	if target == null:
 		return
-	var notes: Dictionary = _get_notepad_for(active.player_id)
+	var notes: Dictionary = _get_notepad_for(target.player_id)
 	for card_id in notepad_buttons.keys():
 		var btn: Button = notepad_buttons[card_id]
 		var state: int = int(notes.get(card_id, 0))
@@ -1028,10 +1106,10 @@ func _refresh_notepad_view() -> void:
 
 func _cycle_notepad_mark(card_id: String) -> void:
 	_play_click()
-	var active = gc.get_active_player()
-	if active == null:
+	var target = gc.get_local_player()
+	if target == null:
 		return
-	var notes: Dictionary = _get_notepad_for(active.player_id)
+	var notes: Dictionary = _get_notepad_for(target.player_id)
 	notes[card_id] = (int(notes.get(card_id, 0)) + 1) % NOTEPAD_MARKS.size()
 	_refresh_notepad_view()
 
